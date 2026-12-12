@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>Bike Stock Manager</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;--brand:#0f766e;--brand2:#115e59;--green:#15803d;--red:#b91c1c;--amber:#b45309}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:76px}
+header{background:var(--brand);color:#fff;padding:12px 16px;position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:18px;margin:0}
+header button{background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:8px;padding:7px 10px;font-size:15px;margin-left:6px;cursor:pointer}
+main{max-width:900px;margin:0 auto;padding:12px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;z-index:5}
+nav button{flex:1;border:0;background:none;padding:8px 4px 10px;font-size:12px;color:var(--muted);cursor:pointer}
+nav button span{display:block;font-size:20px;margin-bottom:2px}
+nav button.active{color:var(--brand);font-weight:700}
+.card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+h2{font-size:16px;margin:4px 0 10px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:10px}
+@media(min-width:640px){.stats{grid-template-columns:repeat(4,1fr)}}
+.stat{background:#fff;border-radius:12px;padding:12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.stat .l{font-size:12px;color:var(--muted)}
+.stat .v{font-size:20px;font-weight:700;margin-top:4px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:16px;background:#fff;font-family:inherit;color:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid #99d5cf;border-color:var(--brand)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{border:0;border-radius:8px;padding:11px 16px;font-size:15px;font-weight:600;background:var(--brand);color:#fff;cursor:pointer}
+.btn.sec{background:#e6f2f1;color:var(--brand2)}
+.btn.danger{background:#fde8e8;color:var(--red)}
+.btn.block{width:100%;margin-top:14px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btns .btn{flex:1}
+.item{display:flex;justify-content:space-between;gap:10px;cursor:pointer}
+.item .t{font-weight:700}
+.item .s{font-size:13px;color:var(--muted);margin-top:3px}
+.item .r{text-align:right;white-space:nowrap}
+.pos{color:var(--green)} .neg{color:var(--red)}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;font-weight:600}
+.b-stock{background:#fef3c7;color:var(--amber)} .b-sold{background:#dcfce7;color:var(--green)}
+.empty{text-align:center;color:var(--muted);padding:30px 10px}
+.toolbar{display:flex;gap:8px;margin-bottom:10px}
+.toolbar input,.toolbar select{flex:1}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
+.kv div:nth-child(odd){color:var(--muted)}
+.exp{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.exp button{border:0;background:none;color:var(--red);font-size:18px;cursor:pointer}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:20;align-items:flex-end;justify-content:center}
+.modal.open{display:flex}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px}
+@media(min-width:700px){.modal{align-items:center}.sheet{border-radius:16px}}
+.sheet-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.sheet-h h3{margin:0;font-size:17px}
+.x{border:0;background:#e5e7eb;border-radius:50%;width:32px;height:32px;font-size:18px;cursor:pointer}
+#loading{position:fixed;inset:0;background:rgba(255,255,255,.6);display:none;align-items:center;justify-content:center;z-index:50}
+#loading.on{display:flex}
+.spin{width:38px;height:38px;border:4px solid #cde;border-top-color:var(--brand);border-radius:50%;animation:s 0.8s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;display:none;z-index:60;max-width:90%}
+.summary{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:14px}
+.summary b{display:block;font-size:17px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🏍️ Bike Stock Manager</h1>
+  <div><button onclick="refresh()" title="Refresh">⟳</button><button onclick="showSetup()" title="Settings">⚙️</button></div>
+</header>
+<main id="app"></main>
+<nav>
+  <button data-v="dash" class="active"><span>📊</span>Dashboard</button>
+  <button data-v="stock"><span>🛵</span>In Stock</button>
+  <button data-v="sold"><span>✅</span>Sold</button>
+  <button data-v="expense"><span>🧾</span>Expense</button>
+  <button data-v="add"><span>➕</span>Add Bike</button>
+</nav>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div id="loading"><div class="spin"></div></div>
+<div id="toast"></div>
+
+<script>
+const LS = { url: 'bsm_url', key: 'bsm_key' };
+const CATEGORIES = ['Repair', 'Service', 'Spare Parts', 'Painting / Denting', 'Tyres / Battery',
+  'RTO / Transfer', 'Insurance', 'Commission', 'Cleaning', 'Transport', 'Other'];
+let state = { vehicles: [], expenses: [] };
+let view = 'dash', currentId = null;
+let filters = { stock: '', sold: '', month: '' };
+
+const $ = s => document.querySelector(s);
+const num = v => Number(v) || 0;
+const inr = n => (n < 0 ? '-₹' : '₹') + Math.abs(Math.round(num(n))).toLocaleString('en-IN');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const fmtDate = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+const daysBetween = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 86400000));
+filters.month = today().slice(0, 7);
+
+/* ---------- API ---------- */
+async function api(action, extra = {}) {
+  const url = localStorage.getItem(LS.url), key = localStorage.getItem(LS.key);
+  if (!url) { showSetup(); throw new Error('Please connect your Google Sheet first'); }
+  loading(true);
+  try {
+    // text/plain body avoids CORS preflight with Google Apps Script
+    const res = await fetch(url, { method: 'POST', body: JSON.stringify({ action, key, ...extra }) });
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'Server error');
+    return j.data;
+  } finally { loading(false); }
+}
+function loading(on) { $('#loading').classList.toggle('on', on); }
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2600);
+}
+async function refresh() {
+  try { state = await api('list'); render(); }
+  catch (e) { toast(e.message); }
+}
+
+/* ---------- calculations ---------- */
+const expensesOf = id => state.expenses.filter(e => String(e.vehicleId) === String(id));
+const expTotal = id => expensesOf(id).reduce((s, e) => s + num(e.amount), 0);
+const costOf = v => num(v.purchasePrice) + expTotal(v.id);
+const profitOf = v => num(v.salePrice) - costOf(v);
+const isSold = v => v.status === 'Sold';
+const matches = (v, q) => !q || [v.regNo, v.model, v.color, v.sellerName, v.buyerName, v.chassisNo]
+  .join(' ').toLowerCase().includes(q.toLowerCase());
+
+/* ---------- views ---------- */
+function render() {
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.v === view));
+  const app = $('#app');
+  if (view === 'dash') app.innerHTML = dashView();
+  if (view === 'stock') app.innerHTML = listView('stock');
+  if (view === 'sold') app.innerHTML = listView('sold');
+  if (view === 'expense') { app.innerHTML = expenseView(); showPicked(); }
+  if (view === 'add') app.innerHTML = `<div class="card"><h2>Add purchased bike</h2>${vehicleForm()}</div>`;
+}
+
+function dashView() {
+  const stock = state.vehicles.filter(v => !isSold(v));
+  const sold = state.vehicles.filter(isSold);
+  const m = filters.month;
+  const soldM = sold.filter(v => String(v.saleDate).slice(0, 7) === m);
+  const boughtM = state.vehicles.filter(v => String(v.purchaseDate).slice(0, 7) === m);
+  const expM = state.expenses.filter(e => String(e.date).slice(0, 7) === m).reduce((s, e) => s + num(e.amount), 0);
+  const profitM = soldM.reduce((s, v) => s + profitOf(v), 0);
+  const totalProfit = sold.reduce((s, v) => s + profitOf(v), 0);
+  const stat = (l, v, cls = '') => `<div class="stat"><div class="l">${l}</div><div class="v ${cls}">${v}</div></div>`;
+  const recent = [...sold].sort((a, b) => String(b.saleDate).localeCompare(String(a.saleDate))).slice(0, 5);
+  return `
+    <div class="stats">
+      ${stat('Bikes in stock', stock.length)}
+      ${stat('Money in stock', inr(stock.reduce((s, v) => s + costOf(v), 0)))}
+      ${stat('Total bikes sold', sold.length)}
+      ${stat('All-time profit', inr(totalProfit), totalProfit >= 0 ? 'pos' : 'neg')}
+    </div>
+    <div class="card">
+      <div class="toolbar" style="align-items:center"><h2 style="margin:0;flex:1">Monthly report</h2>
+        <input type="month" value="${m}" onchange="filters.month=this.value;render()" style="max-width:180px"></div>
+      <div class="summary">
+        <div>Bought<b>${boughtM.length} · ${inr(boughtM.reduce((s, v) => s + num(v.purchasePrice), 0))}</b></div>
+        <div>Sold<b>${soldM.length} · ${inr(soldM.reduce((s, v) => s + num(v.salePrice), 0))}</b></div>
+        <div>Expenses<b>${inr(expM)}</b></div>
+        <div>Profit on sales<b class="${profitM >= 0 ? 'pos' : 'neg'}">${inr(profitM)}</b></div>
+      </div>
+    </div>
+    <h2>Recent sales</h2>
+    ${recent.length ? recent.map(itemCard).join('') : '<div class="card empty">No sales yet</div>'}`;
+}
+
+function listView(kind) {
+  const q = filters[kind];
+  let list = state.vehicles.filter(v => (kind === 'sold') === isSold(v)).filter(v => matches(v, q));
+  list.sort(kind === 'sold'
+    ? (a, b) => String(b.saleDate).localeCompare(String(a.saleDate))
+    : (a, b) => String(a.purchaseDate).localeCompare(String(b.purchaseDate)));
+  return `
+    <div class="toolbar"><input type="search" placeholder="Search reg no, model, name…" value="${esc(q)}"
+      oninput="filters.${kind}=this.value;renderList('${kind}')"></div>
+    <div id="list">${listItems(list)}</div>`;
+}
+function renderList(kind) {
+  const q = filters[kind];
+  const list = state.vehicles.filter(v => (kind === 'sold') === isSold(v)).filter(v => matches(v, q));
+  $('#list').innerHTML = listItems(list);
+}
+function listItems(list) {
+  return list.length ? `<div style="font-size:13px;color:var(--muted);margin:0 0 8px">${list.length} bike(s)</div>` + list.map(itemCard).join('')
+    : '<div class="card empty">Nothing here yet</div>';
+}
+function itemCard(v) {
+  const sold = isSold(v);
+  const p = profitOf(v);
+  const right = sold
+    ? `<div>${inr(v.salePrice)}</div><div class="s ${p >= 0 ? 'pos' : 'neg'}">${p >= 0 ? 'Profit ' : 'Loss '}${inr(Math.abs(p))}</div>`
+    : `<div>Cost ${inr(costOf(v))}</div><div class="s">${daysBetween(v.purchaseDate, today())} days in stock</div>`;
+  return `<div class="card item" onclick="openDetail('${esc(v.id)}')">
+    <div><div class="t">${esc(v.regNo)} <span class="badge ${sold ? 'b-sold' : 'b-stock'}">${sold ? 'Sold' : 'In stock'}</span></div>
+      <div class="s">${esc(v.model)}${v.year ? ' · ' + esc(v.year) : ''}${v.color ? ' · ' + esc(v.color) : ''}</div>
+      <div class="s">Bought ${fmtDate(v.purchaseDate)}${sold ? ' · Sold ' + fmtDate(v.saleDate) : ''}</div></div>
+    <div class="r">${right}</div></div>`;
+}
+
+/* ---------- add expense by vehicle number ---------- */
+let pickedReg = '';
+function findByReg(reg) {
+  reg = String(reg || '').toUpperCase().replace(/\s+/g, '');
+  if (!reg) return null;
+  const all = state.vehicles.filter(v => String(v.regNo).toUpperCase() === reg);
+  // if the same number was bought twice, prefer the one still in stock, then the latest
+  return all.find(v => !isSold(v)) || all.sort((a, b) => String(b.purchaseDate).localeCompare(String(a.purchaseDate)))[0] || null;
+}
+function expenseView() {
+  const stock = state.vehicles.filter(v => !isSold(v)).sort((a, b) => String(a.regNo).localeCompare(String(b.regNo)));
+  const sold = state.vehicles.filter(isSold).sort((a, b) => String(a.regNo).localeCompare(String(b.regNo)));
+  const opt = v => `<option value="${esc(v.regNo)}">${esc(v.model)}${isSold(v) ? ' (sold)' : ''}</option>`;
+  const recent = [...state.expenses].sort((a, b) =>
+    String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 15);
+  return `
+    <div class="card"><h2>Add expense to a bike</h2>
+      <form id="quickExpenseForm">
+        <label>Vehicle number *</label>
+        <input name="regNo" list="regList" required placeholder="Type or pick e.g. MH12AB1234" autocomplete="off"
+          style="text-transform:uppercase" value="${esc(pickedReg)}" oninput="pickedReg=this.value;showPicked()">
+        <datalist id="regList">${stock.map(opt).join('')}${sold.map(opt).join('')}</datalist>
+        <div id="picked" style="font-size:13px;margin-top:6px"></div>
+        <div class="row">
+          <div><label>Date</label><input name="date" type="date" required value="${today()}"></div>
+          <div><label>Amount (₹) *</label><input name="amount" type="number" inputmode="numeric" min="0" required></div>
+        </div>
+        <label>Category</label><select name="category">${CATEGORIES.map(c => `<option>${c}</option>`).join('')}</select>
+        <label>Description</label><input name="description" placeholder="e.g. new brake shoes, mechanic name">
+        <button class="btn block" type="submit">Save expense</button>
+      </form>
+    </div>
+    <h2>Recent expenses</h2>
+    ${recent.length ? recent.map(e => {
+      const v = state.vehicles.find(x => String(x.id) === String(e.vehicleId));
+      return `<div class="card item" onclick="${v ? `openDetail('${esc(v.id)}')` : ''}">
+        <div><div class="t">${esc(v ? v.regNo : 'Deleted bike')}</div>
+          <div class="s">${esc(e.category)}${e.description ? ' · ' + esc(e.description) : ''}</div>
+          <div class="s">${fmtDate(e.date)}</div></div>
+        <div class="r"><b>${inr(e.amount)}</b></div></div>`;
+    }).join('') : '<div class="card empty">No expenses yet</div>'}`;
+}
+function showPicked() {
+  const box = $('#picked'); if (!box) return;
+  const v = findByReg(pickedReg);
+  if (!pickedReg) box.innerHTML = '';
+  else if (!v) box.innerHTML = '<span class="neg">No bike with this number. Add the bike first.</span>';
+  else box.innerHTML = `<span class="pos">✔ ${esc(v.model)}${v.color ? ' · ' + esc(v.color) : ''}</span>
+    <span style="color:var(--muted)"> · Bought ${inr(v.purchasePrice)} · Expenses so far ${inr(expTotal(v.id))}${isSold(v) ? ' · SOLD' : ''}</span>`;
+}
+
+/* ---------- forms ---------- */
+function vehicleForm(v = {}) {
+  return `<form id="vehicleForm">
+    <div class="row">
+      <div><label>Registration no. *</label><input name="regNo" required value="${esc(v.regNo)}" placeholder="MH12AB1234" style="text-transform:uppercase"></div>
+      <div><label>Make & model *</label><input name="model" required value="${esc(v.model)}" placeholder="Honda Activa 6G"></div>
+    </div>
+    <div class="row">
+      <div><label>Model year</label><input name="year" type="number" inputmode="numeric" min="1980" max="2100" value="${esc(v.year)}"></div>
+      <div><label>Colour</label><input name="color" value="${esc(v.color)}"></div>
+    </div>
+    <div class="row">
+      <div><label>KM driven</label><input name="km" type="number" inputmode="numeric" min="0" value="${esc(v.km)}"></div>
+      <div><label>Chassis / engine no.</label><input name="chassisNo" value="${esc(v.chassisNo)}"></div>
+    </div>
+    <div class="row">
+      <div><label>Purchase date *</label><input name="purchaseDate" type="date" required value="${esc(v.purchaseDate || today())}"></div>
+      <div><label>Purchase price (₹) *</label><input name="purchasePrice" type="number" inputmode="numeric" min="0" required value="${esc(v.purchasePrice)}"></div>
+    </div>
+    <div class="row">
+      <div><label>Seller name</label><input name="sellerName" value="${esc(v.sellerName)}"></div>
+      <div><label>Seller phone</label><input name="sellerPhone" type="tel" value="${esc(v.sellerPhone)}"></div>
+    </div>
+    <label>Notes</label><textarea name="notes" rows="2">${esc(v.notes)}</textarea>
+    <button class="btn block" type="submit">${v.id ? 'Update bike' : 'Save bike'}</button>
+  </form>`;
+}
+
+function saleForm(v) {
+  return `<form id="saleForm">
+    <div class="row">
+      <div><label>Sale date *</label><input name="saleDate" type="date" required value="${esc(v.saleDate || today())}"></div>
+      <div><label>Sale price (₹) *</label><input name="salePrice" type="number" inputmode="numeric" min="0" required value="${esc(v.salePrice)}"></div>
+    </div>
+    <div class="row">
+      <div><label>Buyer name</label><input name="buyerName" value="${esc(v.buyerName)}"></div>
+      <div><label>Buyer phone</label><input name="buyerPhone" type="tel" value="${esc(v.buyerPhone)}"></div>
+    </div>
+    <button class="btn block" type="submit">Save sale</button>
+  </form>`;
+}
+
+function expenseForm() {
+  return `<form id="expenseForm">
+    <div class="row">
+      <div><label>Date</label><input name="date" type="date" required value="${today()}"></div>
+      <div><label>Amount (₹)</label><input name="amount" type="number" inputmode="numeric" min="0" required></div>
+    </div>
+    <label>Category</label><select name="category">${CATEGORIES.map(c => `<option>${c}</option>`).join('')}</select>
+    <label>Description</label><input name="description" placeholder="e.g. new brake shoes">
+    <button class="btn block sec" type="submit">+ Add expense</button>
+  </form>`;
+}
+
+const formObj = f => Object.fromEntries(new FormData(f).entries());
+const NUM_FIELDS = ['year', 'km', 'purchasePrice', 'salePrice', 'amount'];
+function clean(o) {
+  NUM_FIELDS.forEach(k => { if (k in o) o[k] = o[k] === '' ? '' : Number(o[k]); });
+  if (o.regNo) o.regNo = o.regNo.toUpperCase().replace(/\s+/g, '');
+  return o;
+}
+function putVehicle(rec) {
+  const i = state.vehicles.findIndex(v => String(v.id) === String(rec.id));
+  if (i > -1) state.vehicles[i] = rec; else state.vehicles.push(rec);
+}
+
+const handlers = {
+  async quickExpenseForm(f) {
+    const d = formObj(f);
+    const v = findByReg(d.regNo);
+    if (!v) return toast('No bike found with number ' + d.regNo.toUpperCase());
+    delete d.regNo;
+    const saved = await api('saveExpense', { record: clean({ ...d, vehicleId: v.id }) });
+    state.expenses.push(saved);
+    pickedReg = '';
+    toast(`Expense ${inr(saved.amount)} added to ${v.regNo}`);
+    render();
+  },
+  async vehicleForm(f) {
+    const existing = currentId ? state.vehicles.find(v => v.id === currentId) : null;
+    const rec = clean({ ...(existing || { status: 'In Stock' }), ...formObj(f) });
+    const saved = await api('saveVehicle', { record: rec });
+    putVehicle(saved);
+    toast(existing ? 'Bike updated' : 'Bike added');
+    if (existing) openDetail(saved.id); else { f.reset(); view = 'stock'; render(); }
+  },
+  async saleForm(f) {
+    const v = state.vehicles.find(v => v.id === currentId);
+    const saved = await api('saveVehicle', { record: clean({ ...v, ...formObj(f), status: 'Sold' }) });
+    putVehicle(saved);
+    toast('Sale saved'); openDetail(saved.id); render();
+  },
+  async expenseForm(f) {
+    const saved = await api('saveExpense', { record: clean({ ...formObj(f), vehicleId: currentId }) });
+    state.expenses.push(saved);
+    toast('Expense added'); openDetail(currentId); render();
+  }
+};
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const h = handlers[e.target.id];
+  if (h) { try { await h(e.target); } catch (err) { toast(err.message); } }
+});
+
+/* ---------- detail modal ---------- */
+function openModal(title, html) {
+  $('#sheet').innerHTML = `<div class="sheet-h"><h3>${title}</h3><button class="x" onclick="closeModal()">×</button></div>${html}`;
+  $('#modal').classList.add('open');
+}
+function closeModal() { $('#modal').classList.remove('open'); currentId = null; }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+function openDetail(id) {
+  const v = state.vehicles.find(x => String(x.id) === String(id));
+  if (!v) return closeModal();
+  currentId = v.id;
+  const exps = expensesOf(v.id).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const sold = isSold(v), p = profitOf(v);
+  const kv = (k, val) => val !== '' && val != null ? `<div>${k}</div><div>${val}</div>` : '';
+  openModal(`${esc(v.regNo)} · ${esc(v.model)}`, `
+    <div class="card">
+      <div class="summary">
+        <div>Purchase<b>${inr(v.purchasePrice)}</b></div>
+        <div>Expenses<b>${inr(expTotal(v.id))}</b></div>
+        <div>Total cost<b>${inr(costOf(v))}</b></div>
+        ${sold ? `<div>Sold for<b>${inr(v.salePrice)}</b></div>
+          <div>${p >= 0 ? 'Profit' : 'Loss'}<b class="${p >= 0 ? 'pos' : 'neg'}">${inr(Math.abs(p))}</b></div>
+          <div>Days to sell<b>${daysBetween(v.purchaseDate, v.saleDate)}</b></div>`
+        : `<div>In stock for<b>${daysBetween(v.purchaseDate, today())} days</b></div>`}
+      </div>
+    </div>
+    <div class="card"><div class="kv">
+      ${kv('Year', esc(v.year))}${kv('Colour', esc(v.color))}${kv('KM', v.km ? num(v.km).toLocaleString('en-IN') : '')}
+      ${kv('Chassis/Engine', esc(v.chassisNo))}${kv('Bought on', fmtDate(v.purchaseDate))}
+      ${kv('Seller', esc([v.sellerName, v.sellerPhone].filter(Boolean).join(' · ')))}
+      ${sold ? kv('Sold on', fmtDate(v.saleDate)) + kv('Buyer', esc([v.buyerName, v.buyerPhone].filter(Boolean).join(' · '))) : ''}
+      ${kv('Notes', esc(v.notes))}
+    </div>
+    <div class="btns">
+      <button class="btn sec" onclick="editVehicle()">✏️ Edit</button>
+      <button class="btn" onclick="showSale()">${sold ? '✏️ Edit sale' : '💰 Mark sold'}</button>
+    </div></div>
+    <div class="card"><h2>Expenses (${exps.length})</h2>
+      ${exps.map(e => `<div class="exp"><div><b>${inr(e.amount)}</b> · ${esc(e.category)}<div style="color:var(--muted);font-size:12px">${fmtDate(e.date)}${e.description ? ' · ' + esc(e.description) : ''}</div></div>
+        <button onclick="delExpense('${esc(e.id)}')" title="Delete">🗑</button></div>`).join('') || '<div style="color:var(--muted);font-size:14px">No expenses yet</div>'}
+      ${expenseForm()}
+    </div>
+    <div class="btns">
+      ${sold ? '<button class="btn sec" onclick="undoSale()">↩ Move back to stock</button>' : ''}
+      <button class="btn danger" onclick="delVehicle()">Delete bike</button>
+    </div>`);
+}
+function editVehicle() {
+  const v = state.vehicles.find(x => x.id === currentId);
+  openModal('Edit bike', vehicleForm(v) + `<button class="btn sec block" onclick="openDetail('${esc(v.id)}')">Cancel</button>`);
+}
+function showSale() {
+  const v = state.vehicles.find(x => x.id === currentId);
+  openModal(`Sell ${esc(v.regNo)}`, `<div class="card">Total cost: <b>${inr(costOf(v))}</b></div><div class="card">${saleForm(v)}</div>
+    <button class="btn sec block" onclick="openDetail('${esc(v.id)}')">Cancel</button>`);
+}
+async function undoSale() {
+  if (!confirm('Move this bike back to stock and clear sale details?')) return;
+  const v = state.vehicles.find(x => x.id === currentId);
+  try {
+    const saved = await api('saveVehicle', { record: { ...v, status: 'In Stock', saleDate: '', salePrice: '', buyerName: '', buyerPhone: '' } });
+    putVehicle(saved); toast('Moved back to stock'); openDetail(saved.id); render();
+  } catch (e) { toast(e.message); }
+}
+async function delExpense(id) {
+  if (!confirm('Delete this expense?')) return;
+  try {
+    await api('deleteExpense', { id });
+    state.expenses = state.expenses.filter(e => String(e.id) !== String(id));
+    toast('Expense deleted'); openDetail(currentId); render();
+  } catch (e) { toast(e.message); }
+}
+async function delVehicle() {
+  if (!confirm('Delete this bike and all its expenses? This cannot be undone.')) return;
+  const id = currentId;
+  try {
+    await api('deleteVehicle', { id });
+    state.vehicles = state.vehicles.filter(v => String(v.id) !== String(id));
+    state.expenses = state.expenses.filter(e => String(e.vehicleId) !== String(id));
+    toast('Bike deleted'); closeModal(); render();
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- setup ---------- */
+function showSetup() {
+  openModal('Connect Google Sheet', `<div class="card">
+    <p style="font-size:14px;margin-top:0">Paste the <b>Web App URL</b> from your Apps Script deployment and the <b>access key</b> you set in Code.gs. These are saved on this device only.</p>
+    <label>Web App URL</label><input id="setUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(localStorage.getItem(LS.url) || '')}">
+    <label>Access key</label><input id="setKey" type="password" value="${esc(localStorage.getItem(LS.key) || '')}">
+    <button class="btn block" onclick="saveSetup()">Save & connect</button></div>`);
+}
+async function saveSetup() {
+  const url = $('#setUrl').value.trim(), key = $('#setKey').value.trim();
+  if (!/^https:\/\/script\.google\.com\//.test(url)) return toast('Enter a valid script.google.com URL');
+  localStorage.setItem(LS.url, url); localStorage.setItem(LS.key, key);
+  try { state = await api('list'); closeModal(); render(); toast('Connected ✔'); }
+  catch (e) { toast('Could not connect: ' + e.message); }
+}
+
+/* ---------- init ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { view = b.dataset.v; currentId = null; render(); });
+render();
+if (localStorage.getItem(LS.url)) refresh(); else showSetup();
+</script>
+</body>
+</html>
