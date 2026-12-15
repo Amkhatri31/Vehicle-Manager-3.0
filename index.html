@@ -67,7 +67,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #99d5cf;border-color:v
 <body>
 <header>
   <h1>🏍️ Bike Stock Manager</h1>
-  <div><button onclick="refresh()" title="Refresh">⟳</button><button onclick="showSetup()" title="Settings">⚙️</button></div>
+  <div><button onclick="refresh()" title="Refresh">⟳</button></div>
 </header>
 <main id="app"></main>
 <nav>
@@ -82,7 +82,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #99d5cf;border-color:v
 <div id="toast"></div>
 
 <script>
-const LS = { url: 'bsm_url', key: 'bsm_key' };
+const SERVICE_CHARGE = 1000; // fixed service charge added to every bike's expenses (₹)
 const CATEGORIES = ['Repair', 'Service', 'Spare Parts', 'Painting / Denting', 'Tyres / Battery',
   'RTO / Transfer', 'Insurance', 'Commission', 'Cleaning', 'Transport', 'Other'];
 let state = { vehicles: [], expenses: [] };
@@ -99,17 +99,14 @@ const daysBetween = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a))
 filters.month = today().slice(0, 7);
 
 /* ---------- API ---------- */
-async function api(action, extra = {}) {
-  const url = localStorage.getItem(LS.url), key = localStorage.getItem(LS.key);
-  if (!url) { showSetup(); throw new Error('Please connect your Google Sheet first'); }
+function api(action, extra = {}) {
   loading(true);
-  try {
-    // text/plain body avoids CORS preflight with Google Apps Script
-    const res = await fetch(url, { method: 'POST', body: JSON.stringify({ action, key, ...extra }) });
-    const j = await res.json();
-    if (!j.ok) throw new Error(j.error || 'Server error');
-    return j.data;
-  } finally { loading(false); }
+  return new Promise((resolve, reject) => {
+    google.script.run
+      .withSuccessHandler(r => { loading(false); r && r.ok ? resolve(r.data) : reject(new Error((r && r.error) || 'Server error')); })
+      .withFailureHandler(e => { loading(false); reject(e); })
+      .api(action, extra);
+  });
 }
 function loading(on) { $('#loading').classList.toggle('on', on); }
 function toast(msg) {
@@ -123,7 +120,7 @@ async function refresh() {
 
 /* ---------- calculations ---------- */
 const expensesOf = id => state.expenses.filter(e => String(e.vehicleId) === String(id));
-const expTotal = id => expensesOf(id).reduce((s, e) => s + num(e.amount), 0);
+const expTotal = id => SERVICE_CHARGE + expensesOf(id).reduce((s, e) => s + num(e.amount), 0);
 const costOf = v => num(v.purchasePrice) + expTotal(v.id);
 const profitOf = v => num(v.salePrice) - costOf(v);
 const isSold = v => v.status === 'Sold';
@@ -147,7 +144,8 @@ function dashView() {
   const m = filters.month;
   const soldM = sold.filter(v => String(v.saleDate).slice(0, 7) === m);
   const boughtM = state.vehicles.filter(v => String(v.purchaseDate).slice(0, 7) === m);
-  const expM = state.expenses.filter(e => String(e.date).slice(0, 7) === m).reduce((s, e) => s + num(e.amount), 0);
+  const expM = state.expenses.filter(e => String(e.date).slice(0, 7) === m).reduce((s, e) => s + num(e.amount), 0)
+    + boughtM.length * SERVICE_CHARGE; // service charge counted in the month the bike was bought
   const profitM = soldM.reduce((s, v) => s + profitOf(v), 0);
   const totalProfit = sold.reduce((s, v) => s + profitOf(v), 0);
   const stat = (l, v, cls = '') => `<div class="stat"><div class="l">${l}</div><div class="v ${cls}">${v}</div></div>`;
@@ -399,9 +397,10 @@ function openDetail(id) {
       <button class="btn sec" onclick="editVehicle()">✏️ Edit</button>
       <button class="btn" onclick="showSale()">${sold ? '✏️ Edit sale' : '💰 Mark sold'}</button>
     </div></div>
-    <div class="card"><h2>Expenses (${exps.length})</h2>
+    <div class="card"><h2>Expenses (${exps.length + 1})</h2>
+      <div class="exp"><div><b>${inr(SERVICE_CHARGE)}</b> · Service charge<div style="color:var(--muted);font-size:12px">Fixed charge, added automatically</div></div></div>
       ${exps.map(e => `<div class="exp"><div><b>${inr(e.amount)}</b> · ${esc(e.category)}<div style="color:var(--muted);font-size:12px">${fmtDate(e.date)}${e.description ? ' · ' + esc(e.description) : ''}</div></div>
-        <button onclick="delExpense('${esc(e.id)}')" title="Delete">🗑</button></div>`).join('') || '<div style="color:var(--muted);font-size:14px">No expenses yet</div>'}
+        <button onclick="delExpense('${esc(e.id)}')" title="Delete">🗑</button></div>`).join('')}
       ${expenseForm()}
     </div>
     <div class="btns">
@@ -445,26 +444,10 @@ async function delVehicle() {
   } catch (e) { toast(e.message); }
 }
 
-/* ---------- setup ---------- */
-function showSetup() {
-  openModal('Connect Google Sheet', `<div class="card">
-    <p style="font-size:14px;margin-top:0">Paste the <b>Web App URL</b> from your Apps Script deployment and the <b>access key</b> you set in Code.gs. These are saved on this device only.</p>
-    <label>Web App URL</label><input id="setUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(localStorage.getItem(LS.url) || '')}">
-    <label>Access key</label><input id="setKey" type="password" value="${esc(localStorage.getItem(LS.key) || '')}">
-    <button class="btn block" onclick="saveSetup()">Save & connect</button></div>`);
-}
-async function saveSetup() {
-  const url = $('#setUrl').value.trim(), key = $('#setKey').value.trim();
-  if (!/^https:\/\/script\.google\.com\//.test(url)) return toast('Enter a valid script.google.com URL');
-  localStorage.setItem(LS.url, url); localStorage.setItem(LS.key, key);
-  try { state = await api('list'); closeModal(); render(); toast('Connected ✔'); }
-  catch (e) { toast('Could not connect: ' + e.message); }
-}
-
 /* ---------- init ---------- */
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => { view = b.dataset.v; currentId = null; render(); });
 render();
-if (localStorage.getItem(LS.url)) refresh(); else showSetup();
+refresh();
 </script>
 </body>
 </html>
